@@ -1016740,4 +1016740,158 @@ NewsBoard.load();
         }, 0);
       }
     }
-    // (the board is down: the news
+    // (the board is down: the news screen draws it)
+    if (typeof NewsScreen !== 'undefined' && ns instanceof NewsScreen && ns.parent === this && ns.from) return;
+    NewsBoard.drawSign(ui, g, now);
+  };
+  TitleScreen.prototype.mouseDown = function (ui, mx, my, b) {
+    if (b === 0 && ui.hit(NewsBoard.hitRect(ui, this.game), mx, my)) {
+      Sound.init && Sound.init();
+      NewsBoard.open(this.game, this, false);
+      return;
+    }
+    return md.call(this, ui, mx, my, b);
+  };
+})();
+
+// ---- the board, open ----
+// fall 0.34 s, two bounces (0.17 s, 0.10 s), then it grows into the panel (0.22 s); closing: shrink, fly back up
+const NEWS_T = {
+  fall: 340,
+  b1: 170,
+  b2: 100,
+  grow: 220,
+  shrink: 120,
+  fly: 260
+};
+NEWS_T.drop = NEWS_T.fall + NEWS_T.b1 + NEWS_T.b2;
+const newsEase = u => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
+const newsEaseIO = u => {
+  u = Math.min(1, Math.max(0, u));
+  return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+};
+class NewsScreen extends MenuScreen {
+  constructor(game, parent, opts = {}) {
+    super(game, null);
+    this.parent = parent || null;
+    this.blurBg = false;
+    this.bgDim = 0;
+    this.auto = !!opts.auto;
+    this.scroll = 0;
+    this.rows = [];
+    this.btns = [];
+    this.contentH = 0;
+    this.ver = -1;
+    this.drag = null;
+    this.del = null;
+    this.msg = '';
+    this.msgT = 0;
+    this.busy = false;
+    const now = performance.now();
+    this.t0 = now;
+    this.phase = 'open';
+    this.openT = now;
+    this.from = null;
+    this.bits = [];
+    if (typeof TitleScreen !== 'undefined' && parent instanceof TitleScreen && !NewsBoard.noAnim(game)) {
+      const F = this.from = NewsBoard.pose(game.ui, now);
+      this.phase = 'drop';
+      this.snd = 0;
+      Sound.ev && Sound.ev('block.chain.break', null, 0.9, 1);
+      // bits of chain flying off where the links broke
+      for (const lx of [-F.w / 2 + 8, F.w / 2 - 9]) {
+        const ly = F.chain / 2,
+          X = F.px + lx * Math.cos(F.ang) - ly * Math.sin(F.ang),
+          Y = F.py + lx * Math.sin(F.ang) + ly * Math.cos(F.ang);
+        for (let i = 0; i < 4; i++) this.bits.push({
+          x: X,
+          y: Y,
+          vx: (Math.random() - 0.5) * 70 + Math.sign(lx) * 12,
+          vy: -20 - Math.random() * 50
+        });
+      }
+    }
+    // (seen from now on; the ones that were new keep their NEW mark while the board is open)
+    this.seen0 = NewsBoard.seen();
+    NewsBoard.markSeen();
+    if (NewsBoard.isSuper()) NewsBoard.fetchAdmin();
+    if (!NewsBoard.lastFetch || now - NewsBoard.lastFetch > 20e3) NewsBoard.fetch();
+  }
+  panel() {
+    const u = this.game.ui,
+      w = Math.min(u.w - 12, 320),
+      h = Math.min(u.h - 12, 400);
+    return {
+      x: Math.floor((u.w - w) / 2),
+      y: Math.floor((u.h - h) / 2),
+      w,
+      h
+    };
+  }
+  area() {
+    const p = this.panel();
+    return {
+      x: p.x + 8,
+      y: p.y + 28,
+      w: p.w - 16,
+      h: p.h - 36
+    };
+  }
+  // how big the falling board gets
+  boardK() {
+    const F = this.from;
+    return F ? Math.max(1, Math.min(2, this.panel().w * 0.4 / F.w)) : 1;
+  }
+  layout() {
+    if (this.parent && this.parent.layout) this.parent.layout();
+    const g = this.game,
+      p = this.panel();
+    // (×: hit 5 px round it - phones have no Esc, and a full-width panel leaves little to tap outside)
+    this.widgets = [{
+      x: p.x + p.w - 22,
+      y: p.y + 6,
+      w: 16,
+      h: 16,
+      pad: 5,
+      label: '×',
+      onClick: () => this.back()
+    }];
+    let bx = p.x + 6;
+    if (typeof CheckinScreen !== 'undefined' && typeof Checkin !== 'undefined' && Checkin.shown()) {
+      this.widgets.push({
+        x: bx,
+        y: p.y + 6,
+        w: 56,
+        h: 16,
+        gold: true,
+        label: '签到活动',
+        onClick: () => g.ui.open(new CheckinScreen(g, this))
+      });
+      bx += 60;
+    }
+    if (NewsBoard.isSuper()) this.widgets.push({
+      x: bx,
+      y: p.y + 6,
+      w: 36,
+      h: 16,
+      label: '新建',
+      onClick: () => g.ui.open(new NewsEditScreen(g, this, null))
+    });
+    this.ver = -1; // (laid out again for the new width)
+  }
+  items() {
+    return NewsBoard.sorted(NewsBoard.isSuper() && NewsBoard.adminList ? NewsBoard.adminList : NewsBoard.list);
+  }
+  // each announcement: title row, date row, the body wrapped to the width (its own line breaks kept)
+  build() {
+    this.ver = NewsBoard.ver;
+    NewsBoard.markSeen();
+    const W = this.area().w - 10;
+    let y = 2;
+    this.rows = [];
+    for (const it of this.items()) {
+      const lines = [];
+      for (const para of String(it.body || '').split('\n')) {
+        if (!para.trim()) lines.push(null);else lines.push(...NewsBoard.rich(para, W));
+      }
+      const gh = it.gift && typeof Cosmetics !== 'undefined' && Cosmetics.i
