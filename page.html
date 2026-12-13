@@ -1038493,6 +1038493,7 @@ window.__YYMC_SOUND_PACK={"events":{"block.chest.open":[{"name":"block/chest/ope
       super(game, '开房间');
       this.parent = parent;
       this.priv = false;
+      this.direct = false;          // 联机线路：false=CF（默认），true=服务器直连
       this.code = makeCode();
       this.busy = false;
       this.note = '';
@@ -1038502,6 +1038503,7 @@ window.__YYMC_SOUND_PACK={"events":{"block.chest.open":[{"name":"block/chest/ope
     layout() {
       const u = this.game.ui, cx = u.w / 2, W = Math.min(200, u.w - 20);
       this.widgets = [
+        { x: cx - 100, y: u.h - 142, w: 200, h: 18, label: () => '线路：' + (this.direct ? '服务器直连' : 'CF（默认）'), tip: ['CF 联机：稳定，走 Cloudflare 中转', '服务器直连：延迟可能更低，但会暴露服务器域名'], onClick: () => { this.direct = !this.direct; this.applyRoute(); this.layout(); } },
         { x: cx - 100, y: u.h - 120, w: 98, h: 20, label: '公开房间', gold: !this.priv, onClick: () => { this.priv = false; this.layout(); } },
         { x: cx + 2, y: u.h - 120, w: 98, h: 20, label: '私人房间', gold: this.priv, onClick: () => { this.priv = true; this.layout(); } },
         { x: cx - 100, y: u.h - 88, w: 98, h: 20, label: '换个邀请码', enabled: !this.busy, onClick: () => { this.code = makeCode(); this.layout(); } },
@@ -1038514,9 +1038516,17 @@ window.__YYMC_SOUND_PACK={"events":{"block.chest.open":[{"name":"block/chest/ope
       Font.center(c, this.priv ? '私人房间：不显示在列表，朋友靠邀请码进' : '公开房间：会显示在公开列表，谁都能进', cx, 52, '#EAF2FF');
       Font.center(c, '邀请码（8 位，大写英文+数字）', cx, 84, '#A0A0A0');
       Font.center(c, this.code, cx, 106, '#FFE27A');
-      Font.center(c, '把邀请码发给朋友：他们在「多人游戏 → 加入房间」输入', cx, 136, '#A0A0A0');
-      Font.center(c, '房主离开游戏 / 切后台，房间就没了', cx, 154, '#808080');
+      Font.center(c, '把邀请码发给朋友：他们在「多人游戏 → 加入房间」输入', cx, 150, '#A0A0A0');
+      Font.center(c, '房主离开游戏 / 切后台，房间就没了', cx, 168, '#808080');
+      Font.center(c, this.direct ? '当前线路：服务器直连（朋友加入时也选同一线路）' : '当前线路：CF（朋友加入时也选同一线路）', cx, 186, this.direct ? '#FFD24A' : '#909090');
       if (this.note) Font.center(c, fitText(this.note, ui.w - 8), cx, ui.h - 160, '#FF8080');
+    }
+    applyRoute() {
+      try {
+        const R = this.direct ? window.__WLMC_DIRECT_RELAY : window.__WLMC_RELAY;
+        if (typeof RoomService !== 'undefined' && R) RoomService.base = function () { return R; };
+        this.game.ui.message(this.direct ? '联机线路：服务器直连' : '联机线路：CF（默认）', '#55FF55');
+      } catch (e) {}
     }
     async submit() {
       const g = this.game;
@@ -1038565,9 +1038575,11 @@ window.__YYMC_SOUND_PACK={"events":{"block.chest.open":[{"name":"block/chest/ope
     }
     layout() {
       const u = this.game.ui, cx = u.w / 2, W = Math.min(200, u.w - 20);
+      this.direct = false;
       this.fields = {};
-      this.addField('code', cx - 90, u.h - 150, 180, '8 位邀请码（大写英文+数字）', CODE_LEN, normCode);
+      this.addField('code', cx - 90, u.h - 168, 180, '8 位邀请码（大写英文+数字）', CODE_LEN, normCode);
       this.widgets = [
+        { x: cx - 100, y: u.h - 190, w: 200, h: 18, label: () => '线路：' + (this.direct ? '服务器直连' : 'CF（默认）'), tip: ['CF 联机：稳定，走 Cloudflare 中转', '服务器直连：延迟可能更低，但会暴露服务器域名'], onClick: () => { this.direct = !this.direct; this.applyRoute(); this.layout(); } },
         { x: cx - 100, y: u.h - 112, w: 200, h: 20, gold: true, label: this.busy ? '正在进入…' : '进入房间', enabled: !this.busy, onClick: () => this.submit() },
         { x: cx - W / 2, y: u.h - 44, w: W, h: 20, label: '返回', enabled: !this.busy, onClick: () => { this.game.ui.hideInput(); this.game.ui.open(this.parent); } }
       ];
@@ -1038580,6 +1038592,12 @@ window.__YYMC_SOUND_PACK={"events":{"block.chest.open":[{"name":"block/chest/ope
       Font.center(c, '进入后如果卡顿：设置 → 画面 → 渲染距离调小（3~4）、画质选「流畅」', cx, 92, '#FFD24A');
       this.drawFields(ui);
       if (this.note) Font.center(c, fitText(this.note, ui.w - 8), cx, ui.h - 186, this.noteColor);
+    }
+    applyRoute() {
+      try {
+        const R = this.direct ? window.__WLMC_DIRECT_RELAY : window.__WLMC_RELAY;
+        if (typeof RoomService !== 'undefined' && R) RoomService.base = function () { return R; };
+      } catch (e) {}
     }
     async submit() {
       const code = normCode(this.code);
