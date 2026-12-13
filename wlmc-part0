@@ -1016905,5 +1016905,4 @@ class NewsScreen extends MenuScreen {
       this.rows.push(r);
       y += r.h + 8;
     }
-    this.contentH = y;
-    this.scroll
+    this.content
