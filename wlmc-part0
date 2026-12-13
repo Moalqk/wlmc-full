@@ -1016905,4 +1016905,27 @@ class NewsScreen extends MenuScreen {
       this.rows.push(r);
       y += r.h + 8;
     }
-    this.con
+    this.contentH = y;
+    this.scroll = clamp(this.scroll, 0, this.maxScroll());
+  }
+  maxScroll() {
+    return Math.max(0, this.contentH - this.area().h);
+  }
+  say(t, bad) {
+    this.msg = t;
+    this.msgBad = !!bad;
+    this.msgT = performance.now();
+  }
+  draw(ui) {
+    const g = this.game,
+      c = ui.ctx,
+      now = performance.now(),
+      N = NEWS_T;
+    if (this.ver !== NewsBoard.ver) this.build();
+    // the title screen behind, without hover on its buttons
+    if (this.parent) {
+      const mx = ui.mouse.x,
+        my = ui.mouse.y;
+      ui.mouse.x = -1000;
+      ui.mouse.y = -1000;
+      this.parent.draw(ui)
