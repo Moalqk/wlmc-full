@@ -1038689,7 +1038689,15 @@ window.__YYMC_SOUND_PACK={"events":{"block.chest.open":[{"name":"block/chest/ope
     function packOf() {
       if (pack) return Promise.resolve(pack);
       var b64 = window.__YYMC_MUSIC_PACK_GZ;
-      var url = window.__YYMC_MUSIC_PACK_URL || (b64 ? null : '/music.pack.gz?v=2');
+      // 音乐包来源：优先国内 CDN 镜像（gh 加速），最后回落到本服务器
+      var RAW = 'https://raw.githubusercontent.com/Moalqk/wlmc-full/main/music.pack.gz';
+      var SRC = [
+        'https://cdn.gh-proxy.org/' + RAW,
+        'https://gh-proxy.com/' + RAW,
+        'https://ghproxy.net/' + RAW,
+        'https://ghfast.top/' + RAW,
+        '/music.pack.gz?v=2'
+      ];
       function parse(u8) {
         if (typeof DecompressionStream !== 'function') return Promise.resolve(null);
         return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip')))
@@ -1038698,13 +1038706,33 @@ window.__YYMC_SOUND_PACK={"events":{"block.chest.open":[{"name":"block/chest/ope
       if (b64) {
         try { return parse(Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); })); } catch (e) { return Promise.resolve(null); }
       }
-      if (!url) return Promise.resolve(null);
-      console.log('[音乐] 后台下载音乐包 ' + url);
-      return fetch(url).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.arrayBuffer();
-      }).then(function (ab) { return parse(new Uint8Array(ab)); })
-        .catch(function (e) { console.log('[音乐] 音乐包下载失败 ' + e.message); return null; });
+      // 加载页已经把音乐包下好并注入了 blob: 地址 —— 直接用，零等待
+      var injected = window.__YYMC_MUSIC_PACK_URL;
+      if (injected) {
+        return fetch(injected).then(function (r) { return r.arrayBuffer(); })
+          .then(function (ab) { return parse(new Uint8Array(ab)); })
+          .catch(function (e) { console.log('[音乐] 注入包读取失败 ' + e.message); return null; })
+          .then(function (pk) { if (pk) return pk; return tryFrom(0); });
+      }
+      function tryFrom(i) {
+        if (i >= SRC.length) { console.log('[音乐] 所有来源都失败'); return Promise.resolve(null); }
+        var url = SRC[i];
+        console.log('[音乐] 下载音乐包 ← ' + (url.charAt(0) === '/' ? '本服务器' : 'CDN'));
+        return fetch(url).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.arrayBuffer();
+        }).then(function (ab) {
+          return parse(new Uint8Array(ab));
+        }).then(function (p) {
+          if (!p) throw new Error('解析失败');
+          console.log('[音乐] 音乐包就绪，曲目 ' + Object.keys(p.files || {}).length + ' 首');
+          return p;
+        }).catch(function (e) {
+          console.log('[音乐] ' + e.message + '，换下一个源');
+          return tryFrom(i + 1);
+        });
+      }
+      return tryFrom(0);
     }
     function vol() {
       try {
