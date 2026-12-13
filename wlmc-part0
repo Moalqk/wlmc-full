@@ -1016894,4 +1016894,10 @@ class NewsScreen extends MenuScreen {
       for (const para of String(it.body || '').split('\n')) {
         if (!para.trim()) lines.push(null);else lines.push(...NewsBoard.rich(para, W));
       }
-      const gh = it.gift && typeof Cosmetics !== 'undefined' && Cosmetics.i
+      const gh = it.gift && typeof Cosmetics !== 'undefined' && Cosmetics.info(it.gift) ? 32 : 0; // (the gift's row)
+      const r = {
+        it,
+        y,
+        lines,
+        gh,
+        h: 23 + gh + lines.length * 
