@@ -1016900,4 +1016900,10 @@ class NewsScreen extends MenuScreen {
         y,
         lines,
         gh,
-        h: 23 + gh + lines.length * 
+        h: 23 + gh + lines.length * 10 + 2
+      };
+      this.rows.push(r);
+      y += r.h + 8;
+    }
+    this.contentH = y;
+    this.scroll
